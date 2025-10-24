@@ -5,9 +5,10 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/main.ts",
     "start": "node dist/main.js",
-  "build": "tsc -p tsconfig.build.json",
-  "typecheck": "tsc -p tsconfig.json --noEmit",
-  "test": "node ./scripts/smoke-test.js",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "smoke": "node ./scripts/smoke-test.js",
+    "test": "jest --runInBand",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev --name init",
     "seed": "ts-node prisma/seed.ts"
@@ -23,8 +24,11 @@
     "rxjs": "^7.8.0"
   },
   "devDependencies": {
+    "@types/jest": "^29.5.14",
     "@types/node": "^18.0.0",
+    "jest": "^29.7.0",
     "prisma": "^5.0.0",
+    "ts-jest": "^29.4.5",
     "ts-node": "^10.9.1",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.0.0"
