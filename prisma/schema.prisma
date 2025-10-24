@@ -1,0 +1,246 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// MotorMac data model (MVP scope)
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  plan      String?
+  createdAt DateTime @default(now())
+  branches  Branch[]
+  users     User[]
+  customers Customer[]
+}
+
+model Branch {
+  id            String   @id @default(uuid())
+  orgId         String
+  name          String
+  address       String?
+  createdAt     DateTime @default(now())
+  organization  Organization @relation(fields: [orgId], references: [id])
+  appointments  Appointment[]
+}
+
+enum RoleName {
+  SUPER_ADMIN
+  ORG_OWNER
+  SERVICE_MANAGER
+  RECEPTION
+  TECHNICIAN
+  PARTS_MANAGER
+  ACCOUNTANT
+  CUSTOMER
+  FLEET_MANAGER
+  AUDITOR
+}
+
+model User {
+  id         String   @id @default(uuid())
+  orgId      String?
+  branchId   String?
+  email      String   @unique
+  name       String?
+  role       RoleName
+  password   String? // hashed (if using local auth)
+  createdAt  DateTime @default(now())
+  organization Organization? @relation(fields: [orgId], references: [id])
+  branch     Branch? @relation(fields: [branchId], references: [id])
+}
+
+model Customer {
+  id         String   @id @default(uuid())
+  orgId      String
+  type       String   // individual | fleet
+  name       String
+  email      String?
+  phone      String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  organization Organization @relation(fields: [orgId], references: [id])
+  vehicles   Vehicle[]
+}
+
+model Vehicle {
+  id          String   @id @default(uuid())
+  orgId       String
+  customerId  String
+  vin         String?  @unique
+  make        String?
+  model       String?
+  year        Int?
+  odo         Int?
+  createdAt   DateTime @default(now())
+  customer    Customer @relation(fields: [customerId], references: [id])
+  appointments Appointment[]
+  workOrders  WorkOrder[]
+}
+
+model Appointment {
+  id         String   @id @default(uuid())
+  orgId      String
+  branchId   String
+  vehicleId  String?
+  startAt    DateTime
+  endAt      DateTime?
+  reason     String?
+  status     String   @default("scheduled")
+  createdAt  DateTime @default(now())
+  branch     Branch @relation(fields: [branchId], references: [id])
+  vehicle    Vehicle? @relation(fields: [vehicleId], references: [id])
+}
+
+model WorkOrder {
+  id            String   @id @default(uuid())
+  orgId         String
+  appointmentId String?
+  vehicleId     String
+  status        String   @default("open")
+  assignedToId  String?
+  checkInAt     DateTime?
+  checkOutAt    DateTime?
+  mileage       Int?
+  notes         String?
+  createdAt     DateTime @default(now())
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+  vehicle       Vehicle  @relation(fields: [vehicleId], references: [id])
+  tasks         WO_Task[]
+  parts         WO_Part[]
+}
+
+model WO_Task {
+  id           String   @id @default(uuid())
+  woId         String
+  description  String
+  laborHours   Float   @default(0)
+  technicianId String?
+  status       String  @default("todo")
+  createdAt    DateTime @default(now())
+  workOrder    WorkOrder @relation(fields: [woId], references: [id])
+}
+
+model WO_Part {
+  id        String   @id @default(uuid())
+  woId      String
+  partId    String
+  qty       Int
+  unitCost  Float
+  unitPrice Float
+  workOrder WorkOrder @relation(fields: [woId], references: [id])
+  part      Part @relation(fields: [partId], references: [id])
+}
+
+model Part {
+  id           String   @id @default(uuid())
+  orgId        String
+  sku          String   @unique
+  name         String
+  brand        String?
+  cost         Float
+  price        Float
+  stock        Int      @default(0)
+  reorderLevel Int?
+  createdAt    DateTime @default(now())
+  poItems      PO_Item[]
+}
+
+model Supplier {
+  id        String   @id @default(uuid())
+  orgId     String
+  name      String
+  contact   String?
+  createdAt DateTime @default(now())
+  purchaseOrders PurchaseOrder[]
+}
+
+model PurchaseOrder {
+  id         String   @id @default(uuid())
+  orgId      String
+  supplierId String
+  status     String   @default("open")
+  createdAt  DateTime @default(now())
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+  items      PO_Item[]
+}
+
+model PO_Item {
+  id        String   @id @default(uuid())
+  poId      String
+  partId    String
+  qty       Int
+  cost      Float
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id])
+  part      Part @relation(fields: [partId], references: [id])
+}
+
+model Estimate {
+  id         String   @id @default(uuid())
+  woId       String
+  total      Float
+  status     String   @default("draft")
+  expiresAt  DateTime?
+  approvalToken String?
+  createdAt  DateTime @default(now())
+  workOrder  WorkOrder @relation(fields: [woId], references: [id])
+}
+
+model Invoice {
+  id        String   @id @default(uuid())
+  woId      String
+  total     Float
+  tax       Float
+  discounts Float   @default(0)
+  balance   Float
+  status    String  @default("unpaid")
+  createdAt DateTime @default(now())
+  workOrder WorkOrder @relation(fields: [woId], references: [id])
+  payments  Payment[]
+}
+
+model Payment {
+  id        String   @id @default(uuid())
+  invoiceId String
+  method    String
+  amount    Float
+  txnRef    String?
+  createdAt DateTime @default(now())
+  invoice   Invoice @relation(fields: [invoiceId], references: [id])
+}
+
+model MaintenancePlan {
+  id             String   @id @default(uuid())
+  vehicleId      String
+  intervalDays   Int?
+  intervalMiles  Int?
+  nextDueAt      DateTime?
+  createdAt      DateTime @default(now())
+  vehicle        Vehicle @relation(fields: [vehicleId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  orgId     String
+  to        String
+  channel   String
+  template  String
+  status    String   @default("queued")
+  meta      Json?
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  diff      Json?
+  ts        DateTime @default(now())
+}

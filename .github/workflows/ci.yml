@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: motormac_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres" --health-interval=5s --health-timeout=5s --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install backend deps
+        working-directory: backend
+        run: npm ci
+
+      - name: Generate Prisma client & apply migrations
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/motormac_dev
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+
+      - name: Seed DB
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/motormac_dev
+        run: node prisma/seed.js
+
+      - name: Build backend
+        working-directory: backend
+        run: npm run build
+
+      - name: Start backend (production)
+        working-directory: backend
+        run: nohup node dist/main.js &
+
+      - name: Wait for backend
+        run: sleep 6
+
+      - name: Run smoke test
+        working-directory: backend
+        env:
+          BASE_URL: http://localhost:4000
+        run: node ./scripts/smoke-test.js
